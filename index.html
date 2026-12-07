@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ayush's Road Trip</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#140d10;--red:#b51f35;--pink:#eea0b7;--brown:#6b4430;--cream:#f6e9e2}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);font-family:Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#world,#rain{position:fixed;inset:0;width:100%;height:100%;display:block}
+#world{touch-action:none;cursor:grab}
+#rain{pointer-events:none}
+[hidden]{display:none!important}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(125% 105% at 50% 45%,transparent 55%,rgba(9,4,8,.52) 100%)}
+/* the driver's seat is drawn in 3D by cockpit.js; #car only holds the trip status */
+#car{display:none}
+/* UI */
+.panel{background:rgba(24,14,18,.82);border:1px solid rgba(238,160,183,.28);box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+button{font:800 16px Nunito,system-ui,sans-serif;color:var(--cream);background:var(--red);border:0;border-radius:99px;padding:14px 26px;min-height:48px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+button:hover{filter:brightness(1.12)}button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+button.ghost{background:rgba(24,14,18,.82);border:1px solid rgba(238,160,183,.4)}
+#hint{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 130px);padding:10px 18px;border-radius:18px;text-align:center;font-size:14px;font-weight:700;pointer-events:none;z-index:3}
+#lite{position:fixed;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);z-index:6;min-height:0;height:34px;padding:0 12px;font-size:12px;border-radius:17px}#lite[aria-pressed="true"]{background:var(--pink,#eea0b7);color:#1a1216}
+#clip{z-index:20;background:rgba(10,6,8,.9)}.clipbox{display:flex;flex-direction:column;align-items:center;gap:10px;max-height:96vh;padding:8px;text-align:center}.clipbox h2{color:var(--pink,#eea0b7);font-size:clamp(17px,2.6vh,22px);margin:0}#clipVideo{max-height:64vh;max-width:min(92vw,560px);border-radius:18px;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.6)}#final button+button{margin-left:6px}
+#sound{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));z-index:6;width:46px;height:46px;min-height:0;padding:0;font-size:18px}
+#actions{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:4;pointer-events:none}
+#actions button{pointer-events:auto}
+body.walking #actions{justify-content:flex-end;right:14px}
+#pad{position:fixed;left:14px;bottom:max(16px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px;z-index:4}
+#pad button{padding:0;min-height:0;border-radius:15px;font-size:20px;touch-action:none}
+#pad [data-k=f]{grid-column:2}#pad [data-k=l]{grid-column:1;grid-row:2}#pad [data-k=b]{grid-column:2;grid-row:2}#pad [data-k=r]{grid-column:3;grid-row:2}
+@media(max-width:560px){body.walking #actions{bottom:140px}}
+@media(orientation:portrait){body.driving #actions{bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 70px)}}
+@media(orientation:landscape){body #final{max-height:56%}body.driving #actions{justify-content:flex-end;right:14px}}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;z-index:5}
+#modal{background:rgba(8,4,6,.55)}
+.card{width:min(440px,100%);max-height:100%;overflow:auto;border-radius:26px;padding:30px 24px;text-align:center;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.85) translateY(20px);opacity:0}}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(32px,8vw,48px);margin:8px 0 12px}h2{font-size:clamp(23px,6vw,30px);margin-bottom:22px}
+.card p{line-height:1.6;margin-bottom:22px;color:#e5cfc8}
+.swatch{width:54px;height:54px;margin:0 auto 14px;border-radius:50% 8px;border:2px solid rgba(255,255,255,.35);transform:rotate(45deg)}
+#start{background:radial-gradient(circle at 50% 20%,rgba(107,68,48,.35),rgba(12,7,9,.78) 70%)}
+/* lookout star notes */
+#starNote{position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);width:min(430px,calc(100% - 28px));padding:16px 52px 17px 20px;border-radius:20px;z-index:3;animation:rise .45s ease both}
+#starNote b{display:block;font:700 17px Fraunces,Georgia,serif;color:var(--pink);margin-bottom:5px}
+#starNote p{font-size:15px;line-height:1.5}
+#noteClose{position:absolute;right:8px;top:8px;width:36px;height:36px;min-height:0;padding:0;font-size:13px;box-shadow:none}
+#actions button.beckon{animation:beckon 1.6s ease-in-out infinite}
+@keyframes beckon{50%{box-shadow:0 0 0 7px rgba(238,160,183,.28),0 8px 30px rgba(238,160,183,.55)}}
+/* wish bottle */
+#game .card{max-width:460px}#gameInfo{margin:6px 0 12px;font-size:14px;min-height:21px}
+#gameArea{position:relative;height:120px;margin-bottom:14px}#gameArea.pond{height:210px;border-radius:18px;background:linear-gradient(#3b86a8,#2a6482);overflow:hidden}
+#gameArea.won{outline:3px solid var(--pink);border-radius:18px}
+#gameArea .bar{position:absolute;left:0;right:0;top:46px;height:26px;border-radius:13px;background:#1b1015;border:1px solid rgba(238,160,183,.4)}
+#gameArea .zone{position:absolute;top:0;bottom:0;border-radius:13px;background:rgba(238,160,183,.5)}#gameArea .mark{position:absolute;top:-6px;width:8px;height:38px;margin-left:-4px;border-radius:4px;background:#ffd48a}
+#gameArea .meter{position:absolute;left:50%;top:0;width:34px;height:120px;margin-left:-17px;border-radius:17px;background:#1b1015;border:1px solid rgba(238,160,183,.4);overflow:hidden}
+#gameArea .meter div{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(#ff5a74,#ffd48a)}
+.duck{position:absolute;width:40px;height:40px;padding:0;min-height:0;border:0;background:none;font-size:30px;cursor:pointer;touch-action:manipulation}.duck.gone{display:none}
+#gameGo{margin-right:8px}#burn{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;touch-action:none;min-height:56px}
+@media(max-width:560px){#burn{left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 66px)}body.flying #starNote{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 140px)}}
+#wish{background:rgba(8,4,6,.5)}
+#wish h2{margin-bottom:8px}#wish p{margin-bottom:12px;font-size:14px}
+#wishText{width:100%;resize:none;border-radius:16px;border:1px solid rgba(238,160,183,.4);background:#1b1015;color:var(--cream);font:500 16px/1.5 Nunito,system-ui,sans-serif;padding:12px 14px;margin-bottom:14px;-webkit-user-select:text;user-select:text}
+#wishText:focus{outline:2px solid var(--pink)}
+#wish .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media(max-width:560px){body.walking #starNote{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 188px)}}
+/* bouquet */
+#sky{pointer-events:none;align-content:center;gap:16px;grid-auto-rows:max-content;justify-items:center}
+#photo{width:min(330px,78vw,46vh);padding:12px 12px 14px;background:#f6ede6;border-radius:6px;box-shadow:0 30px 70px rgba(0,0,0,.55);animation:drop 5s cubic-bezier(.25,.6,.35,1) both}
+#photo .frame{aspect-ratio:4/5;background:#171013;overflow:hidden;position:relative}
+#photo img{width:100%;height:100%;object-fit:cover;display:block}
+#placeholder{position:absolute;inset:10px;border:2px dashed var(--pink);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px;text-align:center;font-size:14px;line-height:1.5}
+#placeholder strong{font:700 21px Fraunces,serif}
+#placeholder code{color:var(--pink);word-break:break-all}
+#open{pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .6s}
+#open.show{opacity:1;visibility:visible}
+@keyframes drop{0%{transform:translateY(-110vh) rotate(-14deg)}30%{transform:translateY(-62vh) rotate(9deg)}55%{transform:translateY(-30vh) rotate(-7deg)}78%{transform:translateY(-8vh) rotate(4deg)}100%{transform:none}}
+#final{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100% - 24px));max-height:62%;overflow:auto;border-radius:26px;padding:24px 22px;text-align:center;z-index:5;animation:rise 1.2s ease both;-webkit-user-select:text;user-select:text}
+@keyframes rise{from{opacity:0;translate:0 40px}}
+#final h2{color:var(--pink);margin-bottom:12px}
+#finalText{white-space:pre-line;line-height:1.65;font-size:clamp(15px,2.2vh,18px)}
+#replay{margin-top:16px;font-size:13px;padding:8px 18px;min-height:40px}
+#candle{position:fixed;width:84px;height:130px;min-height:0;padding:0;background:transparent;box-shadow:none;border-radius:40px;transform:translate(-50%,-50%);z-index:3}
+#fade{position:fixed;inset:0;background:#0b0608;opacity:0;pointer-events:none;transition:opacity .55s;z-index:8}
+#fade.on{opacity:1;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){#photo{animation-duration:1.5s}#charm,#actions button.beckon{animation:none}}
+
+/* sideways phones: message beside the cake instead of on top of it */
+@media(orientation:landscape) and (max-height:500px){body #final{left:auto;right:12px;top:68px;bottom:12px;transform:none;width:48%;max-height:none;padding:16px}#final h2{font-size:20px;margin-bottom:8px}#finalText{font-size:14px;line-height:1.5}}
+
+/* countdown gate */
+#countdownGate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;overflow:auto;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 30%,rgba(107,68,48,.46),transparent 55%),radial-gradient(ellipse at 50% 100%,rgba(181,31,53,.18),transparent 55%),#100b0e;text-align:center}
+#countdownGate[hidden]{display:none}
+.countdown-card{width:min(580px,100%);padding:clamp(28px,6vw,54px) clamp(20px,5vw,44px);border:1px solid rgba(238,160,183,.27);border-radius:30px;background:rgba(24,14,18,.74);box-shadow:0 28px 90px #0008;backdrop-filter:blur(12px)}
+.countdown-flower{font-size:30px;color:var(--pink);text-shadow:0 0 24px #eea0b766}
+.countdown-kicker{margin:12px 0 14px;color:var(--pink);font-size:11px;font-weight:800;letter-spacing:.24em;text-transform:uppercase}
+#countdownGate h1{margin:0 0 12px;font-size:clamp(34px,8vw,56px)}
+.countdown-sub{color:#e5cfc8;line-height:1.6;font-size:15px}
+#countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:30px 0 20px}
+.count-unit{padding:16px 7px 14px;border:1px solid rgba(238,160,183,.18);border-radius:17px;background:linear-gradient(145deg,#2c1b21aa,#130d10aa)}
+.count-unit strong{display:block;color:var(--cream);font:700 clamp(28px,7vw,46px)/1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.count-unit span{display:block;margin-top:8px;color:#d4a9af;font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+#unlockDate{margin-top:22px;color:#e5cfc899;font-size:11px;letter-spacing:.08em}
+@media(max-width:390px){#countdown{gap:6px}.count-unit{padding:14px 4px 12px}.count-unit span{font-size:8px;letter-spacing:.1em}}
+
+</style>
+</head>
+<body>
+<div id="birthdayExperience" inert>
+<canvas id="world" aria-label="3D road trip scene"></canvas>
+<canvas id="rain"></canvas>
+<div id="car" hidden><b id="dest"></b><i id="prog"></i></div>
+<div id="hint" class="panel" role="status" hidden></div>
+<button id="sound" class="ghost" aria-label="Turn rain sound on or off">🔊</button>
+<button id="lite" class="ghost" aria-pressed="false" aria-label="Lite mode: slightly reduced graphics for slower computers">Lite</button>
+<div id="pad" hidden>
+  <button class="ghost" data-k="f" aria-label="Walk forward">▲</button><button class="ghost" data-k="l" aria-label="Turn left">◀</button><button class="ghost" data-k="b" aria-label="Walk backward">▼</button><button class="ghost" data-k="r" aria-label="Turn right">▶</button>
+</div>
+<div id="actions"></div>
+<div id="starNote" class="panel" role="status" hidden><b id="noteLetter"></b><p id="noteText"></p><button id="noteClose" class="ghost" aria-label="Close note">✕</button></div>
+<button id="candle" aria-label="Blow out the candle" hidden></button>
+<div id="start" class="overlay">
+  <div class="card panel"><div style="font-size:34px;color:var(--pink)">✿</div>
+    <h1 id="title"></h1>
+    <p>Rain on the glass, mountains ahead, and a few surprises along the way.<br><br><b>Look:</b> drag the screen.<br><b>Walk:</b> arrow buttons, or WASD / arrow keys.<br><b>Discover:</b> tap or click things.</p>
+    <button id="go">Start the road trip</button></div>
+</div>
+<div id="sky" class="overlay" hidden>
+  <div id="photo"><div class="frame"><img id="bouquet" alt="Bouquet of red flowers in black wrapping" hidden><div id="placeholder"><strong>Your real bouquet photo goes here</strong><span>Red flowers, black wrapping</span><span>Save it as<br><code id="path"></code></span></div></div></div>
+  <button id="open">Open</button>
+</div>
+<div id="modal" class="overlay" hidden><div class="card panel" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div id="mSwatch" class="swatch"></div><h2 id="mTitle"></h2><button id="mBtn"></button></div></div>
+<div id="game" class="overlay" hidden><div class="card panel" role="dialog" aria-modal="true" aria-labelledby="gameTitle"><h2 id="gameTitle"></h2><p id="gameInfo"></p><div id="gameArea"></div><button id="gameGo"></button><button id="gameClose" class="ghost"></button></div></div>
+<button id="burn" hidden></button>
+<div id="wish" class="overlay" hidden><div class="card panel" role="dialog" aria-modal="true" aria-labelledby="wishTitle"><h2 id="wishTitle"></h2><p id="wishInfo"></p><textarea id="wishText" maxlength="160" rows="3" aria-labelledby="wishTitle"></textarea><div class="row"><button id="wishLater" class="ghost"></button><button id="wishSend"></button></div></div></div>
+<div id="final" class="panel" hidden><h2>🎂 Make it a great year</h2><p id="finalText"></p><button id="clipOpen" class="ghost" hidden></button> <button id="replay" class="ghost">Ride again</button></div>
+<div id="clip" class="overlay" hidden><div class="clipbox"><h2 id="clipTitle"></h2><video id="clipVideo" playsinline controls preload="metadata"></video><p id="clipMissing" hidden></p><button id="clipClose" class="ghost"></button></div></div>
+<div id="fade"></div>
+</div>
+<div id="countdownGate" role="region" aria-labelledby="countdownTitle">
+  <div class="countdown-card">
+    <div class="countdown-flower" aria-hidden="true">✿</div>
+    <p class="countdown-kicker">A little surprise is on its way</p>
+    <h1 id="countdownTitle">The road trip<br>starts soon.</h1>
+    <p class="countdown-sub">Ayush’s birthday unlocks at midnight.</p>
+    <div id="countdown" role="timer" aria-label="Countdown to the birthday surprise">
+      <div class="count-unit"><strong id="cdDays">00</strong><span>Days</span></div>
+      <div class="count-unit"><strong id="cdHours">00</strong><span>Hours</span></div>
+      <div class="count-unit"><strong id="cdMinutes">00</strong><span>Minutes</span></div>
+      <div class="count-unit"><strong id="cdSeconds">00</strong><span>Seconds</span></div>
+    </div>
+    <p class="countdown-sub">Until the birthday surprises are yours to explore.</p>
+    <p id="unlockDate"></p>
+  </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="config.js"></script>
+<script src="gfx.js"></script>
+<script src="post.js"></script>
+<script src="cockpit.js"></script>
+<script src="fx.js"></script>
+<script src="sea.js"></script>
+<script src="stops.js"></script>
+<script src="details.js"></script>
+<script src="games.js"></script>
+<script src="app.js"></script>
+<script>
+(() => {
+  const target = new Date(CONFIG.countdownUnlock).getTime();
+  document.getElementById("unlockDate").textContent = `Opens ${CONFIG.countdownLabel}`;
+  const pad = n => String(n).padStart(2, "0");
+  let timer;
+  function updateCountdown() {
+    const left = target - Date.now();
+    if (left <= 0) {
+      document.getElementById("countdownGate").hidden = true;
+      document.getElementById("birthdayExperience").inert = false;
+      clearInterval(timer);
+      return;
+    }
+    const seconds = Math.floor(left / 1000);
+    document.getElementById("cdDays").textContent = pad(Math.floor(seconds / 86400));
+    document.getElementById("cdHours").textContent = pad(Math.floor(seconds % 86400 / 3600));
+    document.getElementById("cdMinutes").textContent = pad(Math.floor(seconds % 3600 / 60));
+    document.getElementById("cdSeconds").textContent = pad(seconds % 60);
+  }
+  updateCountdown();
+  timer = setInterval(updateCountdown, 1000);
+})();
+</script>
+
+</body>
+</html>
